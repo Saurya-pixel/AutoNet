@@ -24,8 +24,8 @@ function getTrims(make, model, year) {
   }
 
   const depreciatedTrims = availableTrims.map(trim => {
-    // Apply year-based depreciation to every trim, passing the trim name
-    const breakdown = getDepreciationBreakdown(make, model, yearNum, trim.trim);
+    // Apply year-based depreciation to every trim, passing the trim name and curve
+    const breakdown = getDepreciationBreakdown(make, model, yearNum, trim.trim, { trimCurve: trim.curve });
     const multiplier = breakdown.finalMultiplier;
 
     return {
@@ -35,7 +35,8 @@ function getTrims(make, model, year) {
       invoicePrice: Math.round(trim.msrp * multiplier * 0.94),
       depreciationPct: Math.round((1 - multiplier) * 100),
       from: trim.from,
-      to: trim.to
+      to: trim.to,
+      curve: trim.curve || breakdown.category
     };
   });
 

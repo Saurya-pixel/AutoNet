@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart } from 'recharts';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 
-export function TrendChart({ make, model, year, trim }) {
+export function TrendChart({ make, model, year, trim, trimCurve, trimMsrp }) {
   const [trendData, setTrendData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState({});
@@ -17,9 +17,18 @@ export function TrendChart({ make, model, year, trim }) {
     const fetchTrends = async () => {
       setLoading(true);
       try {
-        const url = trim 
+        let url = trim 
           ? `/api/trends/${make}/${model}/${year}/${encodeURIComponent(trim)}`
           : `/api/trends/${make}/${model}/${year}`;
+          
+        if (trim) {
+          const params = new URLSearchParams();
+          if (trimCurve) params.append('trimCurve', trimCurve);
+          if (trimMsrp) params.append('trimMsrp', trimMsrp);
+          if (params.toString()) {
+            url += `?${params.toString()}`;
+          }
+        }
           
         const res = await fetch(url);
         const data = await res.json();
@@ -51,7 +60,7 @@ export function TrendChart({ make, model, year, trim }) {
     };
 
     fetchTrends();
-  }, [make, model, year, trim]);
+  }, [make, model, year, trim, trimCurve, trimMsrp]);
 
   if (!make || !model || !year) {
     return (

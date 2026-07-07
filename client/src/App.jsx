@@ -23,6 +23,7 @@ function App() {
   // Price inputs
   const [msrp, setMsrp] = useState(0);
   const [originalMsrp, setOriginalMsrp] = useState(0);
+  const [trimCurve, setTrimCurve] = useState(null);
   const [dealerDiscount, setDealerDiscount] = useState(0);
   const [tradeInValue, setTradeInValue] = useState(0);
   const [remainingLoan, setRemainingLoan] = useState(0);
@@ -54,6 +55,7 @@ function App() {
       setPricing({ msrp: 0, invoicePrice: 0, averagePaidPrice: 0, dealerMarkup: 0, incentives: 0, confidence: 'unknown' });
       setMsrp(0);
       setOriginalMsrp(0);
+      setTrimCurve(null);
       return;
     }
 
@@ -65,6 +67,7 @@ function App() {
         if (!vehicle.trim) {
           setMsrp(data.msrp);
           setOriginalMsrp(data.basePrice || data.msrp);
+          setTrimCurve(null);
         }
       } catch (error) {
         console.error('Error fetching pricing:', error);
@@ -94,6 +97,7 @@ function App() {
         if (selectedTrimData) {
           setMsrp(selectedTrimData.msrp);
           setOriginalMsrp(selectedTrimData.originalMsrp || selectedTrimData.msrp);
+          setTrimCurve(selectedTrimData.curve || null);
           setPricing(prev => ({
             ...prev,
             msrp: selectedTrimData.msrp,
@@ -270,6 +274,8 @@ function App() {
                       model={vehicle.model}
                       year={vehicle.year}
                       trim={vehicle.trim}
+                      trimCurve={trimCurve}
+                      trimMsrp={originalMsrp}
                     />
                   </div>
                 </div>

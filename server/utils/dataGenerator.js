@@ -109,6 +109,22 @@ const DEPRECIATION_CURVES = {
     annualDecay: -0.15, // Negative decay = appreciation! 15% per year after 10 years
   },
 
+  exotic_appreciating: {
+    0: 1.15,
+    1: 1.10,
+    2: 1.08,
+    3: 1.05,
+    4: 1.05,
+    5: 1.10,
+    6: 1.15,
+    7: 1.25,
+    8: 1.35,
+    9: 1.50,
+    10: 1.70,
+    floor: 1.00,
+    annualDecay: -0.10,
+  },
+
   // Exotics: Supercars barely depreciate. A 10-year Huracan still fetches 85-95% of MSRP.
   exotic: {
     0: 1.10,  // 2026: new car premium / markup over MSRP
@@ -143,6 +159,22 @@ const DEPRECIATION_CURVES = {
     annualDecay: 0.025,
   },
 
+  ev_luxury: {
+    0: 1.05,
+    1: 0.85,
+    2: 0.70,
+    3: 0.60,
+    4: 0.52,
+    5: 0.45,
+    6: 0.40,
+    7: 0.35,
+    8: 0.32,
+    9: 0.28,
+    10: 0.25,
+    floor: 0.15,
+    annualDecay: 0.03,
+  },
+
   // Luxury: Premium brands with good retention (Porsche, Lexus, etc.)
   luxury: {
     0: 1.05,
@@ -160,6 +192,22 @@ const DEPRECIATION_CURVES = {
     annualDecay: 0.025,
   },
 
+  ev_premium: {
+    0: 1.03,
+    1: 0.80,
+    2: 0.65,
+    3: 0.55,
+    4: 0.48,
+    5: 0.42,
+    6: 0.38,
+    7: 0.34,
+    8: 0.30,
+    9: 0.27,
+    10: 0.24,
+    floor: 0.15,
+    annualDecay: 0.03,
+  },
+
   // Premium: BMW, Mercedes, Audi — faster depreciation than true luxury
   premium: {
     0: 1.03,
@@ -175,6 +223,38 @@ const DEPRECIATION_CURVES = {
     10: 0.43,
     floor: 0.20,
     annualDecay: 0.025,
+  },
+
+  ev_mainstream: {
+    0: 1.02,
+    1: 0.82,
+    2: 0.68,
+    3: 0.58,
+    4: 0.50,
+    5: 0.45,
+    6: 0.40,
+    7: 0.36,
+    8: 0.32,
+    9: 0.29,
+    10: 0.26,
+    floor: 0.15,
+    annualDecay: 0.03,
+  },
+  
+  ev_truck: {
+    0: 1.05,
+    1: 0.88,
+    2: 0.78,
+    3: 0.70,
+    4: 0.64,
+    5: 0.58,
+    6: 0.54,
+    7: 0.50,
+    8: 0.46,
+    9: 0.42,
+    10: 0.38,
+    floor: 0.20,
+    annualDecay: 0.03,
   },
 
   // Mainstream: Standard mass-market vehicles
@@ -245,15 +325,15 @@ const EV_MODELS = [
 
 // ─── Core Depreciation Calculator ────────────────────────────────────────────
 
-export function getDepreciationBreakdown(make, model, year, trim = '') {
+export function getDepreciationBreakdown(make, model, year, trim = '', { trimCurve = null } = {}) {
   const currentYear = 2026;
   const age = currentYear - year;
   const brandLower = make.toLowerCase().trim();
   const modelLower = model.toLowerCase().trim();
 
   // Determine vehicle category
-  const category = getVehicleCategory(make, model, trim);
-  const curve = DEPRECIATION_CURVES[category];
+  const category = trimCurve || getVehicleCategory(make, model, trim);
+  const curve = DEPRECIATION_CURVES[category] || DEPRECIATION_CURVES.mainstream;
 
   // Get base multiplier from category-specific curve
   let baseMultiplier;
@@ -261,7 +341,7 @@ export function getDepreciationBreakdown(make, model, year, trim = '') {
     baseMultiplier = curve[age] !== undefined ? curve[age] : curve[10];
   } else {
     // Beyond 10 years:
-    if (category === 'hyper_exotic') {
+    if (category === 'hyper_exotic' || category === 'exotic_appreciating') {
       // For hyper exotics, age > 10 means more appreciation
       baseMultiplier = curve[10] + (age - 10) * Math.abs(curve.annualDecay);
     } else {
@@ -281,13 +361,13 @@ export function getDepreciationBreakdown(make, model, year, trim = '') {
 
   // EV adjustment — EVs depreciate about 8% faster than ICE counterparts
   let evAdjustmentPct = 0;
-  if (EV_MODELS.some(ev => modelLower.includes(ev))) {
+  if (!category.startsWith('ev_') && EV_MODELS.some(ev => modelLower.includes(ev))) {
     finalMultiplier *= 0.92;
     evAdjustmentPct = -8;
   }
 
   // Clamp: allow hyper exotics to appreciate massively, others up to 15%
-  const maxMultiplier = (category === 'hyper_exotic') ? 40.0 : 1.15;
+  const maxMultiplier = (category === 'hyper_exotic' || category === 'exotic_appreciating') ? 40.0 : 1.15;
   finalMultiplier = Math.min(finalMultiplier, maxMultiplier);
   finalMultiplier = Math.max(finalMultiplier, curve.floor * 0.9);
 
@@ -305,8 +385,8 @@ export function getDepreciationBreakdown(make, model, year, trim = '') {
 }
 
 // Get depreciation multiplier for year
-export function getYearMultiplier(year, make = '', model = '', trim = '') {
-  const breakdown = getDepreciationBreakdown(make, model, year, trim);
+export function getYearMultiplier(year, make = '', model = '', trim = '', { trimCurve = null } = {}) {
+  const breakdown = getDepreciationBreakdown(make, model, year, trim, { trimCurve });
   return breakdown.finalMultiplier;
 }
 
@@ -326,11 +406,11 @@ function getYearPricingMultipliers(year) {
   }
 }
 
-export function generatePricingData(make, model, year, basePrice, confidence) {
+export function generatePricingData(make, model, year, basePrice, confidence, { trimCurve = null } = {}) {
   const seed = generateSeed(make, model, year);
 
   // Use provided MSRP with correct category-based depreciation
-  const yearMultiplier = getYearMultiplier(year, make, model);
+  const yearMultiplier = getYearMultiplier(year, make, model, '', { trimCurve });
   const msrp = Math.round(basePrice * yearMultiplier);
 
   const yearPricingMults = getYearPricingMultipliers(year);
@@ -360,22 +440,24 @@ export function generatePricingData(make, model, year, basePrice, confidence) {
 
 // ─── Trend Data Generator (Now uses depreciated prices) ──────────────────────
 
-export function generateTrendData(make, model, year, trim = '') {
+export function generateTrendData(make, model, year, trim = '', { trimCurve = null, trimMsrp = null } = {}) {
   const seed = generateSeed(make, model, year);
   const currentYear = 2026;
   const age = currentYear - year;
 
   // Get the DEPRECIATED base price for this vehicle, not the original MSRP
   const { msrp: originalMsrp } = getBasePrice(make, model);
-  const yearMultiplier = getYearMultiplier(year, make, model, trim);
+  const basePriceToUse = trimMsrp || originalMsrp;
+  
+  const yearMultiplier = getYearMultiplier(year, make, model, trim, { trimCurve });
   
   // Try to use a more accurate base if it's a hyper exotic
-  let basePriceToUse = originalMsrp;
-  if (yearMultiplier > 1.0 && originalMsrp < 150000) {
-     basePriceToUse = 230000; // rough approximation for hyper exotic trims that are missing base MSRP
+  let finalBasePrice = basePriceToUse;
+  if (yearMultiplier > 1.0 && basePriceToUse < 150000 && !trimMsrp) {
+     finalBasePrice = 230000; // rough approximation for hyper exotic trims that are missing base MSRP
   }
 
-  const depreciatedPrice = Math.round(basePriceToUse * yearMultiplier);
+  const depreciatedPrice = Math.round(finalBasePrice * yearMultiplier);
 
   const trends = [];
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
